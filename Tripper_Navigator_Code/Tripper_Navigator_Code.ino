@@ -4,31 +4,22 @@
 
 BluetoothSerial SerialBT;
 
-// SH1106 display
+// OLED
 U8G2_SH1106_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0);
 
-String receivedText = "";
+String direction = "";
+int distanceVal = 0;
 String lastMessage = "";
 
 void setup() {
 
   Serial.begin(115200);
 
-  // Bluetooth name
   SerialBT.begin("ESP32_TRIPPER");
 
-  // Start display
   u8g2.begin();
 
-  // Font
-  u8g2.setFont(u8g2_font_6x12_tf);
-
-  // Startup screen
-  u8g2.clearBuffer();
-  u8g2.drawStr(10, 30, "Waiting...");
-  u8g2.sendBuffer();
-
-  Serial.println("Ready...");
+  Serial.println("Navigation Ready");
 }
 
 void loop() {
@@ -39,58 +30,162 @@ void loop() {
 
     incoming.trim();
 
-    // Avoid unnecessary redraw
     if (incoming != lastMessage) {
 
       lastMessage = incoming;
 
       Serial.println("Received: " + incoming);
 
-      showNotification(incoming);
+      parseData(incoming);
+
+      updateDisplay();
     }
   }
 
   delay(50);
 }
 
-void showNotification(String text) {
+void parseData(String data) {
+
+  int commaIndex = data.indexOf(',');
+
+  if (commaIndex != -1) {
+
+    direction = data.substring(0, commaIndex);
+
+    distanceVal =
+      data.substring(commaIndex + 1).toInt();
+  }
+}
+
+void updateDisplay() {
 
   u8g2.clearBuffer();
 
-  // Title
-  u8g2.setFont(u8g2_font_ncenB08_tr);
-  u8g2.drawStr(0, 12, "Notification");
+  // Draw navigation icon
+  if (direction == "LEFT") {
 
-  // Message font
-  u8g2.setFont(u8g2_font_6x12_tf);
+    drawLeftArrow();
 
-  // Convert String -> char array
-  char buffer[200];
+  } else if (direction == "RIGHT") {
 
-  text.toCharArray(buffer, sizeof(buffer));
+    drawRightArrow();
 
-  // Draw multi-line wrapped text
-  int y = 28;
+  } else if (direction == "STRAIGHT") {
 
-  int maxCharsPerLine = 20;
+    drawStraightArrow();
 
-  for (int i = 0; i < strlen(buffer); i += maxCharsPerLine) {
+  } else if (direction == "UTURN_LEFT") {
 
-    char line[25];
+    drawUTurnLeft();
 
-    strncpy(line, buffer + i, maxCharsPerLine);
+  } else if (direction == "UTURN_RIGHT") {
 
-    line[maxCharsPerLine] = '\0';
+    drawUTurnRight();
 
-    u8g2.drawStr(0, y, line);
+  } else if (direction == "SLIGHT_LEFT") {
 
-    y += 12;
+    drawSlightLeft();
 
-    // Stop if screen full
-    if (y > 62) {
-      break;
-    }
+  } else if (direction == "SLIGHT_RIGHT") {
+
+    drawSlightRight();
+
+  } else if (direction == "ROUNDABOUT_LEFT") {
+
+    drawRoundaboutLeft();
+
+  } else if (direction == "ROUNDABOUT_RIGHT") {
+
+    drawRoundaboutRight();
+
+  } else if (direction == "DESTINATION") {
+
+    drawDestination();
   }
 
+  // Distance text
+  u8g2.setFont(u8g2_font_ncenB14_tr);
+
+  char distStr[20];
+
+  sprintf(distStr, "%d m", distanceVal);
+
+  int textWidth =
+    u8g2.getStrWidth(distStr);
+
+  u8g2.drawStr(
+    (128 - textWidth) / 2,
+    62,
+    distStr
+  );
+
   u8g2.sendBuffer();
+}
+
+void drawLeftArrow() {
+
+  u8g2.drawTriangle(20, 32, 50, 10, 50, 54);
+  u8g2.drawBox(50, 28, 50, 8);
+}
+
+void drawRightArrow() {
+
+  u8g2.drawTriangle(108, 32, 78, 10, 78, 54);
+  u8g2.drawBox(28, 28, 50, 8);
+}
+
+void drawStraightArrow() {
+
+  u8g2.drawTriangle(64, 10, 40, 40, 88, 40);
+  u8g2.drawBox(60, 40, 8, 20);
+}
+
+void drawUTurnLeft() {
+
+  u8g2.drawCircle(50, 32, 18);
+
+  u8g2.drawTriangle(20, 32, 40, 20, 40, 44);
+}
+
+void drawUTurnRight() {
+
+  u8g2.drawCircle(78, 32, 18);
+
+  u8g2.drawTriangle(108, 32, 88, 20, 88, 44);
+}
+
+void drawSlightLeft() {
+
+  u8g2.drawLine(90, 50, 40, 20);
+
+  u8g2.drawTriangle(35, 18, 50, 18, 40, 5);
+}
+
+void drawSlightRight() {
+
+  u8g2.drawLine(40, 50, 90, 20);
+
+  u8g2.drawTriangle(85, 5, 95, 18, 80, 18);
+}
+
+void drawRoundaboutLeft() {
+
+  u8g2.drawCircle(64, 30, 18);
+
+  u8g2.drawTriangle(35, 30, 50, 20, 50, 40);
+}
+
+void drawRoundaboutRight() {
+
+  u8g2.drawCircle(64, 30, 18);
+
+  u8g2.drawTriangle(93, 30, 78, 20, 78, 40);
+}
+
+void drawDestination() {
+
+  u8g2.drawFrame(34, 10, 60, 40);
+
+  u8g2.drawStr(40, 35, "END");
 }
